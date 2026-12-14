@@ -76,6 +76,7 @@ type command struct {
 func commands() []command {
 	return []command{
 		{name: "version", usage: "version                                            print the version", run: runVersion},
+		{name: "__testbed", hidden: true, run: runTestbed},
 	}
 }
 

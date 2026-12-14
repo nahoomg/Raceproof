@@ -65,6 +65,9 @@ func proxyDSN(dsn string, extra string) string {
 	return strings.Replace(s, "PROXYADDR", "${RACEPROOF_PROXY_ADDR}", 1)
 }
 
+// appAddrPlaceholder, in an app.env value, becomes the app's address.
+const appAddrPlaceholder = "APPADDR"
+
 // appConfig writes a config for an app the test binary runs, with the given
 // endpoints (TOML), and returns it parsed.
 func appConfig(t *testing.T, dsn string, env map[string]string, endpoints string) *config.Config {
@@ -77,6 +80,7 @@ func appConfig(t *testing.T, dsn string, env map[string]string, endpoints string
 	proxyAddr := apptest.FreeAddr(t)
 	var envLines []string
 	for k, v := range env {
+		v = strings.ReplaceAll(v, appAddrPlaceholder, appAddr)
 		envLines = append(envLines, fmt.Sprintf("%s = %q", k, v))
 	}
 	envLines = append(envLines, fmt.Sprintf("%s = %q", apptest.EnvAddr, appAddr))
@@ -115,12 +119,10 @@ func testbedConfig(t *testing.T) (*config.Config, string) {
 		fmt.Fprintf(&eps, "[[endpoint]]\nname = %q\npath = %q\n", e.name, e.path)
 	}
 	env := map[string]string{
-		apptest.EnvTestbedAddr: "", // set below from the app address
+		apptest.EnvTestbedAddr: appAddrPlaceholder,
 		apptest.EnvTestbedDSN:  proxyDSN(dsn, "client_encoding=UTF8"),
 	}
-	cfg := appConfig(t, dsn, env, eps.String())
-	cfg.App.Env[apptest.EnvTestbedAddr] = strings.TrimPrefix(cfg.App.BaseURL, "http://")
-	return cfg, dsn
+	return appConfig(t, dsn, env, eps.String()), dsn
 }
 
 func fastTiming() *Timing {

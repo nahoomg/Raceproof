@@ -102,7 +102,9 @@ func Run() bool {
 	case "poller":
 		err = poller()
 	case "flaky":
-		err = flaky()
+		err = flaky(false)
+	case "diverge":
+		err = flaky(true)
 	default:
 		err = fmt.Errorf("unknown %s %q", EnvApp, mode)
 	}
@@ -202,32 +204,50 @@ func poller() error {
 	return serve(mux)
 }
 
-// flaky inserts one row per request, and a second, duplicate row on every
-// other request: its result depends on how often it ran, not on the order.
-func flaky() error {
+// EnvFlakyExtra lists the request numbers (counted from 1) on which the
+// flaky app inserts a second, duplicate row.
+const EnvFlakyExtra = "RACEPROOF_FLAKY_EXTRA"
+
+// flaky counts rows and inserts one, in a transaction, plus a duplicate row
+// on the request numbers EnvFlakyExtra lists: its result depends on which
+// run it is, not on how the requests interleave. With "diverge" set, from
+// request 6 on it runs a different statement after begin.
+func flaky(diverge bool) error {
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, os.Getenv(EnvDSN))
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	var n atomic.Int64
+	extra := map[int64]bool{}
+	for _, f := range strings.Split(os.Getenv(EnvFlakyExtra), ",") {
+		var n int64
+		if _, err := fmt.Sscan(f, &n); err == nil {
+			extra[n] = true
+		}
+	}
+	var count atomic.Int64
 	mux := http.NewServeMux()
 	healthz(mux)
 	mux.HandleFunc("POST /flaky", func(w http.ResponseWriter, r *http.Request) {
+		n := count.Add(1)
 		tx, err := pool.Begin(r.Context())
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		defer func() { _ = tx.Rollback(r.Context()) }()
+		check := "SELECT count(*) FROM items"
+		if diverge && n >= 6 {
+			check = "SELECT count(*) + 0 FROM items"
+		}
 		var c int
-		if err := tx.QueryRow(r.Context(), "SELECT count(*) FROM items").Scan(&c); err != nil {
+		if err := tx.QueryRow(r.Context(), check).Scan(&c); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		rows := 1
-		if n.Add(1)%6 == 0 {
+		if extra[n] {
 			rows = 2
 		}
 		for range rows {

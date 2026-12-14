@@ -39,6 +39,9 @@ type Cluster struct {
 	stopped bool
 }
 
+// BinGlob is where FindBinaries looks after PATH. Tests change it.
+var BinGlob = "/usr/lib/postgresql/*/bin"
+
 // FindBinaries returns the directory that holds initdb and pg_ctl: PATH
 // first, then the newest /usr/lib/postgresql/*/bin.
 func FindBinaries() (string, error) {
@@ -48,7 +51,7 @@ func FindBinaries() (string, error) {
 			return dir, nil
 		}
 	}
-	dirs, _ := filepath.Glob("/usr/lib/postgresql/*/bin")
+	dirs, _ := filepath.Glob(BinGlob)
 	sort.Slice(dirs, func(i, j int) bool { return versionOf(dirs[i]) > versionOf(dirs[j]) })
 	for _, d := range dirs {
 		if isExec(filepath.Join(d, "initdb")) && isExec(filepath.Join(d, "pg_ctl")) {

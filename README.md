@@ -36,7 +36,7 @@ raceproof doesn't wait for luck. It controls the timing: it holds request 1 afte
 go install github.com/nahoomg/raceproof/cmd/raceproof@latest
 ```
 
-Or download a binary from the [releases](https://github.com/nahoomg/raceproof/releases). raceproof needs Postgres 16 or later.
+Or download a binary from the [releases](https://github.com/nahoomg/raceproof/releases). raceproof needs Postgres 16 or later. It is built and tested on Linux and macOS. The Windows binary works, but there raceproof stops only your app's own process at the end, not processes the app started.
 
 ## Try the demo (30 seconds)
 

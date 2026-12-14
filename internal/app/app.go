@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -110,7 +109,7 @@ func (m *Manager) Start(context.Context) error {
 	cmd.Env = m.Env
 	cmd.Stdout = f
 	cmd.Stderr = f
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = groupAttr()
 	if err := cmd.Start(); err != nil {
 		_ = f.Close()
 		return fmt.Errorf("start app %q: %w", strings.Join(m.Command, " "), err)
@@ -213,11 +212,11 @@ func StopGroup(pgid int, grace time.Duration) error {
 	if pgid <= 0 {
 		return nil
 	}
-	_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	termGroup(pgid)
 	if waitGroupGone(pgid, grace) {
 		return nil
 	}
-	_ = syscall.Kill(-pgid, syscall.SIGKILL)
+	killGroup(pgid)
 	if waitGroupGone(pgid, 5*time.Second) {
 		return nil
 	}
@@ -243,7 +242,7 @@ func GroupAlive(pgid int) []int {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		// Without /proc, ask the kernel about the group as a whole.
-		if syscall.Kill(-pgid, 0) == nil {
+		if groupExists(pgid) {
 			return []int{-pgid}
 		}
 		return nil
@@ -307,7 +306,7 @@ func RunCommand(ctx context.Context, argv []string, dir string, env []string, ti
 	cmd.Env = env
 	cmd.Stdout = &out
 	cmd.Stderr = &out
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = groupAttr()
 	// A background child can hold the output pipe open; don't wait for it.
 	cmd.WaitDelay = 500 * time.Millisecond
 	if err := cmd.Start(); err != nil {

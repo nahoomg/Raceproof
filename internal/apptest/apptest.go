@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package apptest helps tests that start apps: NoOrphans checks that no
 // process outlives a test, and Run turns the test binary into one of a few
 // small apps when the environment asks for one.

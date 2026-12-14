@@ -40,5 +40,7 @@ jobs:
           echo "outcome=$OUTCOME verdict=$VERDICT"
           test "$OUTCOME" = failure
           test "$VERDICT" = race
-      - name: Expect the report in the job summary
-        run: grep -q '<!-- raceproof-report -->' "$GITHUB_STEP_SUMMARY"
+      # Each step has its own $GITHUB_STEP_SUMMARY file, so check the report
+      # the action appended to its summary.
+      - name: Expect the Markdown report the action put in the job summary
+        run: head -n1 "$RUNNER_TEMP/raceproof.md" | grep -qx '<!-- raceproof-report -->'

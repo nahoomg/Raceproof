@@ -163,7 +163,7 @@ Every string except `proxy.listen` expands `${NAME}` from the environment. `RACE
 
 ### 4.3 The `init` template
 ```toml
-# raceproof configuration: https://github.com/<owner>/raceproof
+# raceproof configuration: https://github.com/nahoomg/raceproof
 version = 1
 
 [database]
@@ -321,7 +321,7 @@ jobs:
     steps:
       - uses: actions/checkout@<full commit SHA>  # pin, with the version in a comment
       - run: make build && ./bin/migrate up   # your app's own build and migrations
-      - uses: <owner>/raceproof@v1
+      - uses: nahoomg/raceproof@v1
         with:
           config: raceproof.toml
           comment: true
@@ -534,7 +534,7 @@ Each hint is printed as "Likely fix", never as a fix that raceproof verified.
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
-PKG := github.com/<owner>/raceproof
+PKG := github.com/nahoomg/raceproof
 LDFLAGS := -X $(PKG)/internal/cli.version=$(VERSION) -X $(PKG)/internal/cli.commit=$(COMMIT)
 
 check: lint test
@@ -591,7 +591,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/<owner>/raceproof
+        - github.com/nahoomg/raceproof
 ```
 
 ### 8.5 `.github/workflows/ci.yml`
@@ -600,7 +600,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
 permissions:
   contents: read
 jobs:
@@ -658,7 +658,7 @@ builds:
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:
-      - -s -w -X github.com/<owner>/raceproof/internal/cli.version={{.Version}} -X github.com/<owner>/raceproof/internal/cli.commit={{.ShortCommit}}
+      - -s -w -X github.com/nahoomg/raceproof/internal/cli.version={{.Version}} -X github.com/nahoomg/raceproof/internal/cli.commit={{.ShortCommit}}
 archives:
   - formats: [tar.gz]
     format_overrides:
@@ -705,17 +705,18 @@ Starting list, not yet checked: Saleor (Django; checkout, vouchers, gift cards),
 
 ## 10. Distribution
 - GitHub releases: GoReleaser builds a draft with binaries for Linux, macOS and Windows on amd64 and arm64, `checksums.txt`, and build provenance that `gh attestation verify` can check. The human publishes it.
-- `go install github.com/<owner>/raceproof/cmd/raceproof@latest`.
-- The Action: `uses: <owner>/raceproof@v1`. At each release the human moves the `v1` tag.
+- `go install github.com/nahoomg/raceproof/cmd/raceproof@latest`.
+- The Action: `uses: nahoomg/raceproof@v1`. At each release the human moves the `v1` tag.
 - No Homebrew tap in v1.0.0.
 
-## 11. Decisions to confirm in the first session
-1. **Names.** Product, repo and binary `raceproof`; module `github.com/<owner>/raceproof`. A web search on Dec 14, 2026 found no tool with that name. Check that the repo name is free under your account. The fallback is `pgrace`.
-2. **GitHub owner and visibility.** The owner comes from `gh api user --jq .login`. Replace every `<owner>` with it, and `<owner-name>` with `gh api user --jq '.name // .login'`. The repo is public.
-3. **Defaults.** `confirm = 2`, `budget = 300`, idle window 2 s, lock-wait threshold 50 ms, lock poll 10 ms, `request_timeout = 10s`, `ready_timeout = 30s`, size guard 100,000 rows or 50 MiB. Confirm or change them.
+## 11. Decisions (resolved Dec 14, 2026)
+1. **Names.** Product and binary `raceproof`; module `github.com/nahoomg/raceproof`. The GitHub repository already exists as `nahoomg/Raceproof`. GitHub resolves repository names case-insensitively, so the lowercase module path and `uses: nahoomg/raceproof@v1` both resolve to it; the module path stays lowercase.
+2. **GitHub owner and visibility.** Owner `nahoomg`, name `nahom`. The repo is public.
+3. **Defaults.** Kept as proposed: `confirm = 2`, `budget = 300`, idle window 2 s, lock-wait threshold 50 ms, lock poll 10 ms, `request_timeout = 10s`, `ready_timeout = 30s`, size guard 100,000 rows or 50 MiB.
 4. **Postgres versions** in CI: 16 to 19.
-5. **Playground repo** for Phase 7: `<owner>/raceproof-playground`, public, archived after launch.
-6. **Campaign apps** (§9.3): keep the starting list or name others.
+5. **Playground repo** for Phase 7: `nahoomg/raceproof-playground`, public, archived after launch. Creating it is a human step.
+6. **Campaign apps** (§9.3): keep the starting list; Phase 6 narrows it to three.
+7. **Branches (environment).** Development runs in Claude Code cloud sessions, which push only to the session's `claude/...` branch. Phases are committed in order on that branch instead of `phase-<N>-<slug>` branches, and the human opens PRs and protects the default branch. CI also runs on pushes to `claude/**` so every phase gets a CI run without a PR.
 
 ## 12. End-to-end verification scenario
 
@@ -991,4 +992,4 @@ If the final implementation gives a different trace length for an endpoint (a ne
 7. Expect the database's raw state to equal the baseline at the end, and `NoOrphans` to pass.
 
 ### 12.5 The Action on the playground repo (manual, Phase 7)
-`<owner>/raceproof-playground` holds a tiny app: the testbed shop as its own `main` package (`go run ./shop`), a `raceproof.toml` for the `redeem-locked` endpoint, and the usage workflow of §4.6 pointing at `<owner>/raceproof@<the Phase 7 branch SHA>`. On main the job passes. A PR that changes the endpoint to the naive version must fail the job, put the report in the job summary, and post one PR comment listing the race. A second commit to the PR must update that comment, not add another.
+`nahoomg/raceproof-playground` holds a tiny app: the testbed shop as its own `main` package (`go run ./shop`), a `raceproof.toml` for the `redeem-locked` endpoint, and the usage workflow of §4.6 pointing at `nahoomg/raceproof@<the Phase 7 branch SHA>`. On main the job passes. A PR that changes the endpoint to the naive version must fail the job, put the report in the job summary, and post one PR comment listing the race. A second commit to the PR must update that comment, not add another.

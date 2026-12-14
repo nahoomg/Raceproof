@@ -1,6 +1,6 @@
 # raceproof
 
-raceproof is a Go CLI and a GitHub Action that proves race conditions in web APIs backed by Postgres. A wire-protocol proxy sits between the app and the database. For each configured endpoint, raceproof records the request's SQL statements, then replays two requests so that the second runs entirely inside the first one's gap after statement k, for every k. It compares the final database state with the one-at-a-time states, confirms any difference with reruns, and reports the interleaving, a replay command and a likely fix. Module `github.com/<owner>/raceproof`, binary `raceproof`.
+raceproof is a Go CLI and a GitHub Action that proves race conditions in web APIs backed by Postgres. A wire-protocol proxy sits between the app and the database. For each configured endpoint, raceproof records the request's SQL statements, then replays two requests so that the second runs entirely inside the first one's gap after statement k, for every k. It compares the final database state with the one-at-a-time states, confirms any difference with reruns, and reports the interleaving, a replay command and a likely fix. Module `github.com/nahoomg/raceproof`, binary `raceproof`.
 
 Docs, read by path (don't @-import them): spec `docs/SPEC.md`, phases `docs/PLAN.md`, session log `docs/PROGRESS.md`, decisions `docs/adr/`, background `docs/RESEARCH.md`, campaign results `docs/CAMPAIGN.md` (from Phase 8).
 

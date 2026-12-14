@@ -19,12 +19,12 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Goal:** a public repo that lints and tests green against Postgres 16–19 in CI, with the testbed shop in place and its premise proven: one request at a time, every endpoint behaves correctly.
 
 **Tasks**
-- [ ] Record the SPEC §11 decisions on main as `docs: resolve open decisions` (first-session prompt), before creating the repo. Replace `<owner>` and `<owner-name>` in every doc with the values from `gh api user`.
+- [ ] Record the SPEC §11 decisions on main as `docs: resolve open decisions` (first-session prompt), before creating the repo. Replace `<owner>` and `<owner-name>` in every doc with the values from `gh api user` (done: `nahoomg`, `nahom`).
 - [ ] Check prerequisites and record the versions in PROGRESS: `go version` (1.27.x), `golangci-lint version` (2.x), `docker --version`, `gh auth status`. Run `make db` once the Makefile exists.
 - [ ] Create the repo: `gh repo create raceproof --public --source . --remote origin --push` (or the name confirmed in the first session).
 - [ ] Allow merge commits only: `gh repo edit --enable-merge-commit --enable-squash-merge=false --enable-rebase-merge=false --delete-branch-on-merge`.
 - [ ] `git switch -c phase-0-scaffold`
-- [ ] `go mod init github.com/<owner>/raceproof`, then `go get github.com/jackc/pgx/v5@v5.13.0 github.com/BurntSushi/toml@latest`. `Makefile` as SPEC §8.3, `.golangci.yml` as §8.4, `.github/workflows/ci.yml` as §8.5, with every action pinned to a commit SHA looked up as §8.1 describes.
+- [ ] `go mod init github.com/nahoomg/raceproof`, then `go get github.com/jackc/pgx/v5@v5.13.0 github.com/BurntSushi/toml@latest`. `Makefile` as SPEC §8.3, `.golangci.yml` as §8.4, `.github/workflows/ci.yml` as §8.5, with every action pinned to a commit SHA looked up as §8.1 describes.
 - [ ] `cmd/raceproof/main.go` and `internal/cli`: `Main(args, stdout, stderr) int`, the `ExitError` type with its code (§4.8), the `version` command (§4.1), and usage errors that exit 2. Subcommands are registered as later phases add them. The hidden `__testbed --addr ADDR [--dsn DSN]` subcommand runs `testbed.Serve`, with the DSN from `--dsn` or `RACEPROOF_TESTBED_DSN`.
 - [ ] `internal/testbed/schema.sql` and `internal/testbed/shop.go`, exactly as SPEC §12.1.
 - [ ] `internal/pgtemp`: `ForTest(t)` and `Temporary(t)` as CLAUDE.md and SPEC §9.1 describe. `Temporary` refuses to run as root.
@@ -293,7 +293,7 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 - [ ] `action.yml` (composite) with its logic in `action/run.sh` and `action/comment.sh`, so tests can run them directly.
 - [ ] `.github/workflows/action-test.yml`: on pull requests, run `uses: ./` against the testbed with `continue-on-error: true`, then assert that the step failed and `verdict` is `race`.
 - [ ] `.goreleaser.yaml` and `.github/workflows/release.yml` (§8.6). Check them with `goreleaser check` and `goreleaser release --snapshot --clean` if GoReleaser is installed locally, or in a CI job on the PR.
-- [ ] Human step: create `<owner>/raceproof-playground` (ask first) and run the manual check of SPEC §12.5. Record the result, with links, in PROGRESS.
+- [ ] Human step: create `nahoomg/raceproof-playground` (ask first) and run the manual check of SPEC §12.5. Record the result, with links, in PROGRESS.
 
 **Acceptance criteria:** AC10.1–AC10.3 by tests; AC10.4 by hand.
 
@@ -325,7 +325,7 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 - [ ] Human step: `git tag -a v1.0.0 -m "raceproof 1.0.0" && git push origin v1.0.0`. Check the draft release and `gh attestation verify` on one archive, then publish it. Then move `v1`: `git tag -f v1 v1.0.0 && git push -f origin v1`. The human runs these; they're denied to Claude.
 - [ ] Human step: record the demo video: `raceproof demo`, then `raceproof replay redeem-naive@2`, then the Markdown comment with its Mermaid diagram.
 
-**Acceptance criteria:** the §9.3 gate passes; v1.0.0 is published with binaries, checksums and attestations; `go install github.com/<owner>/raceproof/cmd/raceproof@v1.0.0` works on a clean machine.
+**Acceptance criteria:** the §9.3 gate passes; v1.0.0 is published with binaries, checksums and attestations; `go install github.com/nahoomg/raceproof/cmd/raceproof@v1.0.0` works on a clean machine.
 
 **Verification (expected output)**
 - `docs/CAMPAIGN.md`: at least 3 apps, at least 12 endpoints, every race reproduced 3 of 3, no race on an endpoint checked as protected.

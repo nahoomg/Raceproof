@@ -2,11 +2,30 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/nahoomg/raceproof/internal/config"
+	"github.com/nahoomg/raceproof/internal/dbstate"
 	"github.com/nahoomg/raceproof/internal/explore"
+	"github.com/nahoomg/raceproof/internal/report"
 )
+
+// Fail-on policies (AC6.4).
+const (
+	failOnRace         = "race"
+	failOnInconclusive = "inconclusive"
+	failOnNever        = "never"
+)
+
+// output is how a report is shown.
+type output struct {
+	json    bool
+	writes  multiFlag
+	noColor bool
+}
 
 func runCheck(e *env, args []string) error {
 	fs := newFlags(e, "check")
@@ -16,6 +35,11 @@ func runCheck(e *env, args []string) error {
 	fs.IntVar(&cf.maxRows, "max-rows", 0, "raise the size guard's row limit")
 	confirm := fs.Int("confirm", 2, "extra runs that must reproduce a difference")
 	budget := fs.Int("budget", 300, "seconds after which the remaining endpoints are skipped")
+	failOn := fs.String("fail-on", failOnRace, "exit 1 on: race, inconclusive or never")
+	var out output
+	fs.BoolVar(&out.json, "json", false, "print the JSON report instead of the text report")
+	fs.Var(&out.writes, "write", "write a report: json=PATH or markdown=PATH (repeatable)")
+	fs.BoolVar(&out.noColor, "no-color", false, "no colour in the text report")
 	rest, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -25,6 +49,15 @@ func runCheck(e *env, args []string) error {
 	}
 	if *confirm < 0 || *budget < 0 {
 		return usageErr("--confirm and --budget can't be negative")
+	}
+	switch *failOn {
+	case failOnRace, failOnInconclusive, failOnNever:
+	default:
+		return usageErr("--fail-on must be race, inconclusive or never, not %q", *failOn)
+	}
+	writes, err := parseWrites(out.writes)
+	if err != nil {
+		return err
 	}
 	cfg, err := loadConfig(cf.config)
 	if err != nil {
@@ -45,50 +78,85 @@ func runCheck(e *env, args []string) error {
 	if err != nil {
 		return sessionErr(ctx, err)
 	}
-	writeSummary(e, run)
-	if run.Verdict == explore.VerdictRace {
+	opts := reportOptions(e, cfg, cf.showValues, out.noColor)
+	rep := report.Build(run, opts)
+	if err := writeReports(cfg, rep, opts, writes); err != nil {
+		return err
+	}
+	if out.json {
+		_, _ = e.stdout.Write(report.JSON(rep, opts))
+	} else if err := report.Text(e.stdout, rep, opts); err != nil {
+		return err
+	}
+	if fails(run.Verdict, *failOn) {
 		return &ExitError{Code: ExitFailed, Err: errSilent}
 	}
 	return nil
 }
 
-// writeSummary prints one line per endpoint: its verdict and hold points.
-func writeSummary(e *env, run *explore.Run) {
-	for _, ep := range run.Endpoints {
-		fmt.Fprintf(e.stdout, "%s: %s\n", ep.Name, endpointLine(ep))
+// fails applies the --fail-on policy to the overall verdict (AC6.4).
+func fails(verdict, failOn string) bool {
+	switch failOn {
+	case failOnNever:
+		return false
+	case failOnInconclusive:
+		return verdict == explore.VerdictRace || verdict == explore.VerdictInconclusive
 	}
-	c := run.Counts
-	fmt.Fprintf(e.stdout, "\n%d race, %d no race found, %d inconclusive, %d skipped (%.1fs)\n",
-		c[explore.VerdictRace], c[explore.VerdictNoRaceFound], c[explore.VerdictInconclusive], c[explore.VerdictSkipped], run.Seconds)
+	return verdict == explore.VerdictRace
 }
 
-func endpointLine(ep *explore.Endpoint) string {
-	switch ep.Verdict {
-	case explore.VerdictSkipped:
-		return "skipped (" + ep.Reason + ")"
-	case explore.VerdictNoRaceFound:
-		return fmt.Sprintf("no race found in %d interleavings", len(ep.Interleavings))
-	}
-	var parts []string
-	for _, il := range ep.Interleavings {
-		if il.Result == explore.ResultSame {
-			continue
+type writeTarget struct{ format, path string }
+
+func parseWrites(ws []string) ([]writeTarget, error) {
+	var out []writeTarget
+	for _, w := range ws {
+		format, path, ok := strings.Cut(w, "=")
+		if !ok || path == "" || (format != "json" && format != "markdown") {
+			return nil, usageErr("--write takes json=PATH or markdown=PATH, not %q", w)
 		}
-		p := holdName(il)
-		switch il.Result {
-		case explore.ResultFlaky:
-			p += fmt.Sprintf(" flaky (%d of %d runs)", il.DifferingRuns, il.Runs)
-		case explore.ResultInconclusive:
-			p += " " + il.Reason
-		}
-		parts = append(parts, p)
+		out = append(out, writeTarget{format, path})
 	}
-	return ep.Verdict + " at " + strings.Join(parts, ", ")
+	return out, nil
 }
 
-func holdName(il *explore.Interleave) string {
-	if il.Held == 2 {
-		return fmt.Sprintf("hold %d (request 2 held)", il.After)
+// reportOptions are the report settings for this run.
+func reportOptions(e *env, cfg *config.Config, showValues, noColor bool) report.Options {
+	return report.Options{
+		Version:    version,
+		ShowValues: showValues,
+		Color:      !noColor && os.Getenv("NO_COLOR") == "" && isTerminal(e.stdout),
+		Secrets:    []string{dbstate.Password(cfg.Database.URL)},
 	}
-	return fmt.Sprintf("hold %d", il.After)
+}
+
+// writeReports writes .raceproof/last.json and every --write target.
+func writeReports(cfg *config.Config, rep *report.Report, opts report.Options, writes []writeTarget) error {
+	runDir, err := ensureRunDir(cfg)
+	if err != nil {
+		return err
+	}
+	data := report.JSON(rep, opts)
+	if err := os.WriteFile(filepath.Join(runDir, "last.json"), data, 0o600); err != nil {
+		return &ExitError{Code: ExitEnv, Err: err}
+	}
+	for _, w := range writes {
+		content := data
+		if w.format == "markdown" {
+			content = []byte(report.Markdown(rep, opts))
+		}
+		if err := os.WriteFile(w.path, content, 0o600); err != nil {
+			return &ExitError{Code: ExitEnv, Err: fmt.Errorf("writing the %s report: %w", w.format, err)}
+		}
+	}
+	return nil
+}
+
+// isTerminal reports whether w is a character device.
+func isTerminal(w any) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
 }

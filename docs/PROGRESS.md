@@ -63,3 +63,26 @@ One session ran Phases 0 to 4 in a row at the human's request ("continue and don
   - The `1 rows` plural in the AC9.4 notice follows the spec's text literally.
 - **Quota:** not limited.
 - **Exact next step:** Phase 5: `sqltext.Tables` and `HasLockingClause`, then hints H1–H4.
+
+### 2026-12-14 — Phase 5: reports, fix hints, replay and exit codes — session 1 (continued)
+- **Done:** d0c7aa9 (hints), 8019267 (report and redaction), 22a0fdf (cli: replay, `--fail-on`, `--json`, `--write`, `last.json`).
+- **Verification:**
+  - `make check` exits 0.
+  - `check --config testdata/testbed.toml --write markdown=…` exits 1, and the file's first line is `<!-- raceproof-report -->`.
+  - `replay redeem-naive@2` prints the timeline with the hold after the SELECT, statuses 200 and 200, and `public.orders: 1 row → 2 rows`, then exits 1.
+  - The §12.2 hints are H1, H1, H3+H1 and H2.
+- **Decisions and why:**
+  - Hints are computed per race interleaving. The endpoint's `hints` are its first race's. Holds 3 and 4 of `redeem-naive` get H4, because their hold statement isn't a SELECT. That is what §6.8 says literally.
+  - The H1 text fills `<table>` and `<column>` from the held request's first UPDATE on a table the SELECT read.
+  - JSON additions:
+    - `statements_2` for a `with` pair.
+    - Each diff has `changed_rows`, plus `added`/`removed` rows only with `--show-values`.
+    - Timeline markers: `hold`, `lock-wait`, `release` and `response`.
+  - `replay` parses the ID itself. `last.json` is only checked for the ID: a missing file or ID prints a note on stderr and the replay runs anyway. An unknown endpoint exits 2.
+  - The database password is scrubbed from every output as `****`.
+- **Deviations from the spec:**
+  - The redaction commit is folded into the report commit, because it touches the same renderers.
+  - AC5.6 and the E2E comparison treat the order of timeline events after the release as timing: both requests run at once from then on, and the order of a lock-waiting UPDATE and the other request's commit varied between runs. Events up to the release are compared in order.
+- **Open issues:** none.
+- **Quota:** not limited.
+- **Exact next step:** Phase 6: `internal/demo` and `raceproof demo`.

@@ -228,12 +228,12 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F6, F7, §4.4, §4.5, §4.8, §6.8, §6.9.
 
 **Tasks**
-- [ ] `sqltext.Tables` and `sqltext.HasLockingClause`.
-- [ ] `internal/hints`: H1–H4 (§6.8).
-- [ ] `internal/report`: `Text` (colour rules of §4.1), `JSON` (schema 1), `Markdown` (marker, Mermaid, the 65,536-character cap) and `Redact` (AC6.6).
-- [ ] `cli`: `--json`, `--write`, `.raceproof/last.json`, `--fail-on` and the exit codes of §4.8.
-- [ ] `cli replay` (§6.9).
-- [ ] `TestE2E_Testbed` step 5.
+- [x] `sqltext.Tables` and `sqltext.HasLockingClause`.
+- [x] `internal/hints`: H1–H4 (§6.8).
+- [x] `internal/report`: `Text` (colour rules of §4.1), `JSON` (schema 1), `Markdown` (marker, Mermaid, the 65,536-character cap) and `Redact` (AC6.6).
+- [x] `cli`: `--json`, `--write`, `.raceproof/last.json`, `--fail-on` and the exit codes of §4.8.
+- [x] `cli replay` (§6.9).
+- [x] `TestE2E_Testbed` step 5.
 
 **Acceptance criteria:** AC6.1–AC6.6, AC7.1, AC7.2.
 

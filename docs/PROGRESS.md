@@ -117,7 +117,8 @@ One session ran Phases 0 to 4 in a row at the human's request ("continue and don
 - **Verification:**
   - `make check` exits 0. The action scripts are tested with a fake `gh` and a fake binary (AC10.1 locally, AC10.2, AC10.3).
   - `goreleaser check` passes. `goreleaser release --snapshot --clean` builds 6 archives and `checksums.txt`.
-  - GitHub CI and `action-test` on e3b6e84 were still running when this entry was written. Check them first.
+  - GitHub, on e3b6e84: lint, tests on PG 16–19 and goreleaser passed. `action-test` showed the action working (step outcome failure, `verdict=race`), but the workflow's last assertion failed: it grepped a later step's own `$GITHUB_STEP_SUMMARY`, which starts empty. fb99cf1 fixed the assertion.
+  - GitHub, on fb99cf1: every check is green, `action-test` included (AC10.1).
 - **Decisions and why:**
   - The snapshot build showed that Windows didn't compile (Setpgid and `syscall.Kill`). Process-group code is now behind build tags. On Windows only the app's own process is stopped, so AC2.3 holds on Linux and macOS only. The README says so.
   - `run.sh` always exits 0 and passes raceproof's exit code through an output, so the comment step can run before the final step exits with that code.
@@ -131,4 +132,4 @@ One session ran Phases 0 to 4 in a row at the human's request ("continue and don
   - Human step: the playground repo and the manual check of §12.5 (AC10.4).
   - Phase 8 needs the three campaign apps chosen in Phase 6, which is a human step.
 - **Quota:** not limited.
-- **Exact next step:** confirm that CI and `action-test` are green on the branch, then the human steps of Phases 6–8.
+- **Exact next step:** the human steps of Phases 6–8: the playground check (AC10.4), choosing the campaign apps, then Phase 8.

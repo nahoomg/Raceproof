@@ -1,0 +1,59 @@
+name: raceproof
+description: Find race conditions in a web API backed by Postgres, and report them on the pull request.
+author: nahoomg
+branding:
+  icon: shuffle
+  color: red
+inputs:
+  config:
+    description: Path to raceproof.toml.
+    default: raceproof.toml
+  fail-on:
+    description: Fail the job on race (default), inconclusive, or never.
+    default: race
+  args:
+    description: Extra arguments for raceproof check.
+    default: ""
+  comment:
+    description: Post the report as a pull request comment, and keep it updated.
+    default: "false"
+  github-token:
+    description: Token for the pull request comment.
+    default: ${{ github.token }}
+outputs:
+  verdict:
+    description: race, inconclusive, no-race-found, or error.
+    value: ${{ steps.run.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - name: Refuse pull_request_target
+      shell: bash
+      env:
+        RP_EVENT: ${{ github.event_name }}
+      run: '"$GITHUB_ACTION_PATH/action/run.sh" guard'
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+        cache: false
+    - name: Run raceproof
+      id: run
+      shell: bash
+      env:
+        RP_CONFIG: ${{ inputs.config }}
+        RP_FAIL_ON: ${{ inputs.fail-on }}
+        RP_ARGS: ${{ inputs.args }}
+      run: '"$GITHUB_ACTION_PATH/action/run.sh" run'
+    - name: Comment on the pull request
+      if: inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        RP_EVENT: ${{ github.event_name }}
+        RP_PR: ${{ github.event.pull_request.number }}
+      run: '"$GITHUB_ACTION_PATH/action/comment.sh"'
+    - name: Exit with raceproof's exit code
+      shell: bash
+      env:
+        RP_EXIT: ${{ steps.run.outputs.exit-code }}
+      run: exit "${RP_EXIT:-4}"

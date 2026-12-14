@@ -1,0 +1,44 @@
+name: action-test
+# AC10.1: run the action from this checkout against the testbed shop, and
+# expect a failed step with verdict race.
+on:
+  pull_request:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+jobs:
+  action-test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Load the testbed schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -p 55432 -U postgres -qc 'CREATE DATABASE raceproof_dev'
+          psql -h 127.0.0.1 -p 55432 -U postgres -q -d raceproof_dev -f internal/testbed/schema.sql
+      - uses: ./
+        id: raceproof
+        continue-on-error: true
+        with:
+          config: testdata/testbed.toml
+      - name: Expect a failed step and verdict race
+        env:
+          OUTCOME: ${{ steps.raceproof.outcome }}
+          VERDICT: ${{ steps.raceproof.outputs.verdict }}
+        run: |
+          echo "outcome=$OUTCOME verdict=$VERDICT"
+          test "$OUTCOME" = failure
+          test "$VERDICT" = race
+      - name: Expect the report in the job summary
+        run: grep -q '<!-- raceproof-report -->' "$GITHUB_STEP_SUMMARY"

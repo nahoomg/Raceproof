@@ -49,9 +49,9 @@ func open(t *testing.T, opts Options) *Admin {
 	return a
 }
 
-func exec(t *testing.T, c *pgx.Conn, sql string, args ...any) {
+func exec(t *testing.T, c *pgx.Conn, sql string) {
 	t.Helper()
-	if _, err := c.Exec(context.Background(), sql, args...); err != nil {
+	if _, err := c.Exec(context.Background(), sql); err != nil {
 		t.Fatalf("%s: %v", sql, err)
 	}
 }

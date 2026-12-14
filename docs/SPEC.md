@@ -587,6 +587,10 @@ linters:
   exclusions:
     presets:
       - std-error-handling  # unchecked Close and fmt.Fprint* errors are fine
+    rules:
+      - path: _test\.go
+        linters: [gosec]
+        text: G101  # tests use the throwaway databases' fake passwords
 formatters:
   enable:
     - gofmt

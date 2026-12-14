@@ -1,0 +1,22 @@
+# Go
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# raceproof run state (reports, app logs, last.json)
+.raceproof/
+
+# Local agent state and the handoff file
+.claude/state/
+.claude/settings.local.json
+handoff.md
+
+# Phase 8 campaign scratch (results go in docs/CAMPAIGN.md)
+/campaign/cache/
+/campaign/out/
+
+# Secrets
+.env
+.env.*

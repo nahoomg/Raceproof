@@ -1,0 +1,13 @@
+✗ redeem-naive: race at hold points 2, 3, 4
+  POST /redeem/naive?code=GIFT50&amount=5000
+  Request 1 was held after statement 2, SELECT balance_cents FROM gift_cards WHERE code = ?.
+  One at a time, the statuses are 200 and 409. Interleaved, they're 200 and 200, in 3 runs out of 3.
+  public.orders: 1 row → 2 rows
+  Likely fix (H1): Lock the row you read, with SELECT ... FOR UPDATE in the same transaction, or make the change one atomic statement: UPDATE gift_cards SET balance_cents = balance_cents - $1 WHERE ... AND balance_cents >= $1.
+  Replay: raceproof replay redeem-naive@2
+
+✓ redeem-locked: no race found in 2 interleavings
+? apply-coupon: inconclusive: request-timeout at hold point 2
+- export: skipped: budget
+
+1 endpoint with a race, 1 with no race found, 1 inconclusive, 1 skipped, in 1.4s

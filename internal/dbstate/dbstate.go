@@ -87,6 +87,25 @@ func IsLocal(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// Password returns the password in a database URL or keyword/value
+// connection string, or "".
+func Password(raw string) string {
+	u, err := url.Parse(raw)
+	if err == nil && u.User != nil {
+		pw, _ := u.User.Password()
+		return pw
+	}
+	for _, f := range strings.Fields(raw) {
+		if v, ok := strings.CutPrefix(f, "password="); ok {
+			return strings.Trim(v, "'")
+		}
+	}
+	if u != nil {
+		return u.Query().Get("password")
+	}
+	return ""
+}
+
 // Redact returns a database URL with its password replaced by ****.
 func Redact(raw string) string {
 	u, err := url.Parse(raw)

@@ -1,0 +1,468 @@
+{
+  "schema": 1,
+  "tool": {
+    "name": "raceproof",
+    "version": "1.0.0"
+  },
+  "server_version": "19.1",
+  "seconds": 1.4,
+  "verdict": "race",
+  "counts": {
+    "race": 1,
+    "no-race-found": 1,
+    "inconclusive": 1,
+    "skipped": 1
+  },
+  "endpoints": [
+    {
+      "name": "redeem-locked",
+      "verdict": "no-race-found",
+      "reason": null,
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/redeem/locked?code=GIFT50&amount=5000"
+        }
+      ],
+      "solo_status": 200,
+      "serial_statuses": [
+        [
+          200,
+          409
+        ]
+      ],
+      "noise_columns": [
+        "public.orders.created_at"
+      ],
+      "statements": [
+        {
+          "n": 1,
+          "sql": "begin",
+          "tag": "BEGIN",
+          "in_tx": true
+        },
+        {
+          "n": 2,
+          "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+          "tag": "SELECT 1",
+          "in_tx": true
+        },
+        {
+          "n": 3,
+          "sql": "UPDATE gift_cards SET balance_cents = $1 WHERE code = $2",
+          "tag": "UPDATE 1",
+          "in_tx": true
+        },
+        {
+          "n": 4,
+          "sql": "INSERT INTO orders (card_code, amount_cents) VALUES ($1, $2)",
+          "tag": "INSERT 0 1",
+          "in_tx": true
+        },
+        {
+          "n": 5,
+          "sql": "commit",
+          "tag": "COMMIT",
+          "in_tx": true
+        }
+      ],
+      "hints": [],
+      "interleavings": [
+        {
+          "id": "redeem-locked@1",
+          "held": 1,
+          "after": 1,
+          "sql": "begin",
+          "waited_for_lock": false,
+          "pipelined": false,
+          "statuses": [
+            409,
+            200
+          ],
+          "result": "same",
+          "reason": null,
+          "runs": 1,
+          "differing_runs": 0,
+          "diff": [],
+          "hints": [],
+          "timeline": []
+        },
+        {
+          "id": "redeem-locked@2",
+          "held": 1,
+          "after": 2,
+          "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+          "waited_for_lock": true,
+          "pipelined": false,
+          "statuses": [
+            200,
+            409
+          ],
+          "result": "same",
+          "reason": null,
+          "runs": 1,
+          "differing_runs": 0,
+          "diff": [],
+          "hints": [],
+          "timeline": []
+        }
+      ]
+    },
+    {
+      "name": "redeem-naive",
+      "verdict": "race",
+      "reason": null,
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/redeem/naive?code=GIFT50&amount=5000",
+          "headers": {
+            "Authorization": "[redacted]",
+            "Content-Type": "application/json",
+            "X-Api-Key": "[redacted]"
+          }
+        }
+      ],
+      "solo_status": 200,
+      "serial_statuses": [
+        [
+          200,
+          409
+        ]
+      ],
+      "noise_columns": [
+        "public.orders.created_at"
+      ],
+      "statements": [
+        {
+          "n": 1,
+          "sql": "begin",
+          "tag": "BEGIN",
+          "in_tx": true
+        },
+        {
+          "n": 2,
+          "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+          "tag": "SELECT 1",
+          "in_tx": true
+        },
+        {
+          "n": 3,
+          "sql": "UPDATE gift_cards SET balance_cents = $1 WHERE code = $2",
+          "tag": "UPDATE 1",
+          "in_tx": true
+        },
+        {
+          "n": 4,
+          "sql": "INSERT INTO orders (card_code, amount_cents) VALUES ($1, $2)",
+          "tag": "INSERT 0 1",
+          "in_tx": true
+        },
+        {
+          "n": 5,
+          "sql": "commit",
+          "tag": "COMMIT",
+          "in_tx": true
+        }
+      ],
+      "hints": [
+        "H1"
+      ],
+      "interleavings": [
+        {
+          "id": "redeem-naive@1",
+          "held": 1,
+          "after": 1,
+          "sql": "begin",
+          "waited_for_lock": false,
+          "pipelined": false,
+          "statuses": [
+            409,
+            200
+          ],
+          "result": "same",
+          "reason": null,
+          "runs": 1,
+          "differing_runs": 0,
+          "diff": [],
+          "hints": [],
+          "timeline": []
+        },
+        {
+          "id": "redeem-naive@2",
+          "held": 1,
+          "after": 2,
+          "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+          "waited_for_lock": false,
+          "pipelined": false,
+          "statuses": [
+            200,
+            200
+          ],
+          "result": "race",
+          "reason": null,
+          "runs": 3,
+          "differing_runs": 3,
+          "diff": [
+            {
+              "table": "public.orders",
+              "serial_rows": 1,
+              "rows": 2,
+              "changed_rows": 0
+            }
+          ],
+          "hints": [
+            "H1"
+          ],
+          "timeline": [
+            {
+              "request": 1,
+              "n": 1,
+              "sql": "begin",
+              "tag": "BEGIN",
+              "ms": 0.4
+            },
+            {
+              "request": 1,
+              "n": 2,
+              "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+              "tag": "SELECT 1",
+              "ms": 0.9
+            },
+            {
+              "request": 1,
+              "ms": 1,
+              "marker": "hold"
+            },
+            {
+              "request": 2,
+              "n": 1,
+              "sql": "begin",
+              "tag": "BEGIN",
+              "ms": 1.6
+            },
+            {
+              "request": 2,
+              "n": 2,
+              "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+              "tag": "SELECT 1",
+              "ms": 2.1
+            },
+            {
+              "request": 2,
+              "n": 3,
+              "sql": "UPDATE gift_cards SET balance_cents = $1 WHERE code = $2",
+              "tag": "UPDATE 1",
+              "ms": 2.5
+            },
+            {
+              "request": 2,
+              "n": 4,
+              "sql": "INSERT INTO orders (card_code, amount_cents) VALUES ($1, $2)",
+              "tag": "INSERT 0 1",
+              "ms": 2.9
+            },
+            {
+              "request": 2,
+              "n": 5,
+              "sql": "commit",
+              "tag": "COMMIT",
+              "ms": 3.6
+            },
+            {
+              "request": 2,
+              "ms": 4,
+              "marker": "response",
+              "status": 200
+            },
+            {
+              "request": 1,
+              "ms": 4.1,
+              "marker": "release"
+            },
+            {
+              "request": 1,
+              "n": 3,
+              "sql": "UPDATE gift_cards SET balance_cents = $1 WHERE code = $2",
+              "tag": "UPDATE 1",
+              "ms": 4.5
+            },
+            {
+              "request": 1,
+              "n": 4,
+              "sql": "INSERT INTO orders (card_code, amount_cents) VALUES ($1, $2)",
+              "tag": "INSERT 0 1",
+              "ms": 4.9
+            },
+            {
+              "request": 1,
+              "n": 5,
+              "sql": "commit",
+              "tag": "COMMIT",
+              "ms": 5.3
+            },
+            {
+              "request": 1,
+              "ms": 5.7,
+              "marker": "response",
+              "status": 200
+            }
+          ]
+        },
+        {
+          "id": "redeem-naive@3",
+          "held": 1,
+          "after": 3,
+          "sql": "UPDATE gift_cards SET balance_cents = $1 WHERE code = $2",
+          "waited_for_lock": true,
+          "pipelined": false,
+          "statuses": [
+            200,
+            200
+          ],
+          "result": "race",
+          "reason": null,
+          "runs": 3,
+          "differing_runs": 3,
+          "diff": [
+            {
+              "table": "public.orders",
+              "serial_rows": 1,
+              "rows": 2,
+              "changed_rows": 0
+            }
+          ],
+          "hints": [
+            "H4"
+          ],
+          "timeline": []
+        },
+        {
+          "id": "redeem-naive@4",
+          "held": 1,
+          "after": 4,
+          "sql": "INSERT INTO orders (card_code, amount_cents) VALUES ($1, $2)",
+          "waited_for_lock": true,
+          "pipelined": false,
+          "statuses": [
+            200,
+            200
+          ],
+          "result": "race",
+          "reason": null,
+          "runs": 3,
+          "differing_runs": 3,
+          "diff": [
+            {
+              "table": "public.orders",
+              "serial_rows": 1,
+              "rows": 2,
+              "changed_rows": 0
+            }
+          ],
+          "hints": [
+            "H4"
+          ],
+          "timeline": []
+        }
+      ]
+    },
+    {
+      "name": "apply-coupon",
+      "verdict": "inconclusive",
+      "reason": null,
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/coupon"
+        }
+      ],
+      "solo_status": 200,
+      "serial_statuses": [
+        [
+          200,
+          409
+        ]
+      ],
+      "noise_columns": [],
+      "statements": [
+        {
+          "n": 1,
+          "sql": "begin",
+          "tag": "BEGIN",
+          "in_tx": true
+        },
+        {
+          "n": 2,
+          "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+          "tag": "SELECT 1",
+          "in_tx": true
+        },
+        {
+          "n": 3,
+          "sql": "UPDATE gift_cards SET balance_cents = $1 WHERE code = $2",
+          "tag": "UPDATE 1",
+          "in_tx": true
+        }
+      ],
+      "hints": [],
+      "interleavings": [
+        {
+          "id": "apply-coupon@1",
+          "held": 1,
+          "after": 1,
+          "sql": "begin",
+          "waited_for_lock": false,
+          "pipelined": false,
+          "statuses": [
+            409,
+            200
+          ],
+          "result": "same",
+          "reason": null,
+          "runs": 1,
+          "differing_runs": 0,
+          "diff": [],
+          "hints": [],
+          "timeline": []
+        },
+        {
+          "id": "apply-coupon@2",
+          "held": 1,
+          "after": 2,
+          "sql": "SELECT balance_cents FROM gift_cards WHERE code = ?",
+          "waited_for_lock": false,
+          "pipelined": false,
+          "statuses": [
+            0,
+            0
+          ],
+          "result": "inconclusive",
+          "reason": "request-timeout",
+          "runs": 1,
+          "differing_runs": 0,
+          "diff": [],
+          "hints": [],
+          "timeline": []
+        }
+      ]
+    },
+    {
+      "name": "export",
+      "verdict": "skipped",
+      "reason": "budget",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/export"
+        }
+      ],
+      "solo_status": 0,
+      "serial_statuses": [],
+      "noise_columns": [],
+      "statements": [],
+      "hints": [],
+      "interleavings": []
+    }
+  ]
+}

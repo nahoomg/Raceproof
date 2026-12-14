@@ -106,3 +106,29 @@ One session ran Phases 0 to 4 in a row at the human's request ("continue and don
 - **Open issues:** human step: choose the campaign apps (SPEC §9.3).
 - **Quota:** not limited.
 - **Exact next step:** Phase 7: `action.yml`, `action/run.sh`, `action/comment.sh`, `action-test.yml`, `.goreleaser.yaml` and `release.yml`.
+
+### 2026-12-14 — Phase 7: the GitHub Action and release config — session 1 (continued)
+- **Done:**
+  - 63d7c27: Windows build fix.
+  - 0d5fcd5, 2b360ad: the action, `run.sh`, `comment.sh` and their tests.
+  - fecad3d: `action-test.yml`.
+  - e3b6e84: GoReleaser config, `release.yml`, and a `goreleaser` CI job.
+  - The CHANGELOG's Unreleased section is drafted.
+- **Verification:**
+  - `make check` exits 0. The action scripts are tested with a fake `gh` and a fake binary (AC10.1 locally, AC10.2, AC10.3).
+  - `goreleaser check` passes. `goreleaser release --snapshot --clean` builds 6 archives and `checksums.txt`.
+  - GitHub CI and `action-test` on e3b6e84 were still running when this entry was written. Check them first.
+- **Decisions and why:**
+  - The snapshot build showed that Windows didn't compile (Setpgid and `syscall.Kill`). Process-group code is now behind build tags. On Windows only the app's own process is stopped, so AC2.3 holds on Linux and macOS only. The README says so.
+  - `run.sh` always exits 0 and passes raceproof's exit code through an output, so the comment step can run before the final step exits with that code.
+  - `comment.sh` finds the bot comment that starts with the marker in one `gh api --jq` call per page. Any write failure is a warning; a 403 gets the read-only-token message.
+  - `action-test` also runs on pushes to `claude/**`, because no PR exists yet.
+  - The `goreleaser` CI job is added to the required `ci` job.
+- **Deviations from the spec:**
+  - The two action commits split along the files: the guard is in `run.sh`, which is in the first commit.
+  - The action tests run the scripts through `app.RunCommand`, so no new package uses `os/exec`.
+- **Open issues:**
+  - Human step: the playground repo and the manual check of §12.5 (AC10.4).
+  - Phase 8 needs the three campaign apps chosen in Phase 6, which is a human step.
+- **Quota:** not limited.
+- **Exact next step:** confirm that CI and `action-test` are green on the branch, then the human steps of Phases 6–8.

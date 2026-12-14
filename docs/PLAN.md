@@ -290,10 +290,10 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F10, §4.6, §8.6, §12.5.
 
 **Tasks**
-- [ ] `action.yml` (composite) with its logic in `action/run.sh` and `action/comment.sh`, so tests can run them directly.
-- [ ] `.github/workflows/action-test.yml`: on pull requests, run `uses: ./` against the testbed with `continue-on-error: true`, then assert that the step failed and `verdict` is `race`.
-- [ ] `.goreleaser.yaml` and `.github/workflows/release.yml` (§8.6). Check them with `goreleaser check` and `goreleaser release --snapshot --clean` if GoReleaser is installed locally, or in a CI job on the PR.
-- [ ] Human step: create `nahoomg/raceproof-playground` (ask first) and run the manual check of SPEC §12.5. Record the result, with links, in PROGRESS.
+- [x] `action.yml` (composite) with its logic in `action/run.sh` and `action/comment.sh`, so tests can run them directly.
+- [x] `.github/workflows/action-test.yml`: on pull requests, run `uses: ./` against the testbed with `continue-on-error: true`, then assert that the step failed and `verdict` is `race`.
+- [x] `.goreleaser.yaml` and `.github/workflows/release.yml` (§8.6). Check them with `goreleaser check` and `goreleaser release --snapshot --clean` if GoReleaser is installed locally, or in a CI job on the PR.
+- [ ] Human step: create `nahoomg/raceproof-playground` (ask first) and run the manual check of SPEC §12.5. Record the result, with links, in PROGRESS. *(Open: needs the human.)*
 
 **Acceptance criteria:** AC10.1–AC10.3 by tests; AC10.4 by hand.
 

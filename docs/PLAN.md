@@ -265,9 +265,9 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F8, §4.3, §4.7, §7, §10.
 
 **Tasks**
-- [ ] `internal/demo` and `cli demo` (§4.7): the server from `--db` or `pgtemp`, the demo database, the re-executed shop, the check, the comparison with §12.2, and cleanup.
-- [ ] README: the pitch; a 30-second demo (GIF placeholder until Phase 8); install; quick start with `raceproof init`; how it works, with the Mermaid diagram of §4.5; what "no race found" means and doesn't; the safety warning about truncation in the first screen; and what to do about a race in someone else's app.
-- [ ] Human step: choose the three campaign apps (SPEC §9.3), get them running locally, and record them in PROGRESS with the endpoints and login method.
+- [x] `internal/demo` and `cli demo` (§4.7): the server from `--db` or `pgtemp`, the demo database, the re-executed shop, the check, the comparison with §12.2, and cleanup.
+- [x] README: the pitch; a 30-second demo (GIF placeholder until Phase 8); install; quick start with `raceproof init`; how it works, with the Mermaid diagram of §4.5; what "no race found" means and doesn't; the safety warning about truncation in the first screen; and what to do about a race in someone else's app.
+- [ ] Human step: choose the three campaign apps (SPEC §9.3), get them running locally, and record them in PROGRESS with the endpoints and login method. *(Open: needs the human.)*
 
 **Acceptance criteria:** AC8.1–AC8.3.
 

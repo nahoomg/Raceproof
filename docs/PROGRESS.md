@@ -86,3 +86,23 @@ One session ran Phases 0 to 4 in a row at the human's request ("continue and don
 - **Open issues:** none.
 - **Quota:** not limited.
 - **Exact next step:** Phase 6: `internal/demo` and `raceproof demo`.
+
+### 2026-12-14 — Phase 6: `raceproof demo` and the README — session 1 (continued)
+- **Done:**
+  - Commits: pgtemp `NewDatabase`, `internal/demo` with `cli demo`, and the README (see `git log`).
+  - The human step (picking three campaign apps) is still open.
+- **Verification:**
+  - `make check` exits 0.
+  - `raceproof demo --db postgres://postgres:postgres@127.0.0.1:55432/postgres` prints the §12.2 report and exits 0 in 8.5 s.
+  - As the non-root `postgres` user, `raceproof demo` with no `--db` started a temporary PG 16 cluster, matched §12.2, exited 0 in 9.2 s, and left no `/tmp/raceproof-*` directory.
+  - As root, it exits 3 with the Docker help of §4.7.
+- **Decisions and why:**
+  - The demo config sets `RACEPROOF_TESTBED_ADDR` alongside `__testbed --addr`. A test binary standing in for raceproof then serves the shop too (CLAUDE.md's re-exec rule), and the real binary ignores it.
+  - With `--keep`, where the database and cluster are kept goes to stderr, so `--json` stdout stays pure.
+  - `pgtemp.BinGlob` is a variable, so `TestAC8_2` can hide `/usr/lib/postgresql/*/bin` as well as empty PATH.
+- **Deviations from the spec:**
+  - The demo doesn't print the AC9.4 truncation notice, because the database is its own fresh one.
+  - The README's GIF is a placeholder until Phase 8.
+- **Open issues:** human step: choose the campaign apps (SPEC §9.3).
+- **Quota:** not limited.
+- **Exact next step:** Phase 7: `action.yml`, `action/run.sh`, `action/comment.sh`, `action-test.yml`, `.goreleaser.yaml` and `release.yml`.

@@ -19,25 +19,25 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Goal:** a public repo that lints and tests green against Postgres 16–19 in CI, with the testbed shop in place and its premise proven: one request at a time, every endpoint behaves correctly.
 
 **Tasks**
-- [ ] Record the SPEC §11 decisions on main as `docs: resolve open decisions` (first-session prompt), before creating the repo. Replace `<owner>` and `<owner-name>` in every doc with the values from `gh api user` (done: `nahoomg`, `nahom`).
-- [ ] Check prerequisites and record the versions in PROGRESS: `go version` (1.27.x), `golangci-lint version` (2.x), `docker --version`, `gh auth status`. Run `make db` once the Makefile exists.
-- [ ] Create the repo: `gh repo create raceproof --public --source . --remote origin --push` (or the name confirmed in the first session).
-- [ ] Allow merge commits only: `gh repo edit --enable-merge-commit --enable-squash-merge=false --enable-rebase-merge=false --delete-branch-on-merge`.
-- [ ] `git switch -c phase-0-scaffold`
-- [ ] `go mod init github.com/nahoomg/raceproof`, then `go get github.com/jackc/pgx/v5@v5.13.0 github.com/BurntSushi/toml@latest`. `Makefile` as SPEC §8.3, `.golangci.yml` as §8.4, `.github/workflows/ci.yml` as §8.5, with every action pinned to a commit SHA looked up as §8.1 describes.
-- [ ] `cmd/raceproof/main.go` and `internal/cli`: `Main(args, stdout, stderr) int`, the `ExitError` type with its code (§4.8), the `version` command (§4.1), and usage errors that exit 2. Subcommands are registered as later phases add them. The hidden `__testbed --addr ADDR [--dsn DSN]` subcommand runs `testbed.Serve`, with the DSN from `--dsn` or `RACEPROOF_TESTBED_DSN`.
-- [ ] `internal/testbed/schema.sql` and `internal/testbed/shop.go`, exactly as SPEC §12.1.
-- [ ] `internal/pgtemp`: `ForTest(t)` and `Temporary(t)` as CLAUDE.md and SPEC §9.1 describe. `Temporary` refuses to run as root.
-- [ ] `internal/testbed/shop_test.go::TestTestbedOneAtATime`: load the schema into a fresh database, serve the shop in-process, and for each of the seven endpoints of §12.1 (resetting the schema between them) send the request twice in a row. Each must return 200, then 409. This proves the premise: the shop is correct one request at a time.
-- [ ] Docs and repo files:
+- [x] Record the SPEC §11 decisions on main as `docs: resolve open decisions` (first-session prompt), before creating the repo. Replace `<owner>` and `<owner-name>` in every doc with the values from `gh api user` (done: `nahoomg`, `nahom`).
+- [x] Check prerequisites and record the versions in PROGRESS: `go version` (1.27.x), `golangci-lint version` (2.x), `docker --version`, `gh auth status`. Run `make db` once the Makefile exists.
+- [ ] Create the repo: `gh repo create raceproof --public --source . --remote origin --push` (or the name confirmed in the first session). *(Skipped: the repo already existed as `nahoomg/Raceproof`.)*
+- [ ] Allow merge commits only: `gh repo edit --enable-merge-commit --enable-squash-merge=false --enable-rebase-merge=false --delete-branch-on-merge`. *(Human step: needs repo admin.)*
+- [ ] `git switch -c phase-0-scaffold` *(Skipped: this environment allows one branch, `claude/magical-curie-q1htum`; SPEC §11 decision 7.)*
+- [x] `go mod init github.com/nahoomg/raceproof`, then `go get github.com/jackc/pgx/v5@v5.13.0 github.com/BurntSushi/toml@latest`. `Makefile` as SPEC §8.3, `.golangci.yml` as §8.4, `.github/workflows/ci.yml` as §8.5, with every action pinned to a commit SHA looked up as §8.1 describes.
+- [x] `cmd/raceproof/main.go` and `internal/cli`: `Main(args, stdout, stderr) int`, the `ExitError` type with its code (§4.8), the `version` command (§4.1), and usage errors that exit 2. Subcommands are registered as later phases add them. The hidden `__testbed --addr ADDR [--dsn DSN]` subcommand runs `testbed.Serve`, with the DSN from `--dsn` or `RACEPROOF_TESTBED_DSN`.
+- [x] `internal/testbed/schema.sql` and `internal/testbed/shop.go`, exactly as SPEC §12.1.
+- [x] `internal/pgtemp`: `ForTest(t)` and `Temporary(t)` as CLAUDE.md and SPEC §9.1 describe. `Temporary` refuses to run as root.
+- [x] `internal/testbed/shop_test.go::TestTestbedOneAtATime`: load the schema into a fresh database, serve the shop in-process, and for each of the seven endpoints of §12.1 (resetting the schema between them) send the request twice in a row. Each must return 200, then 409. This proves the premise: the shop is correct one request at a time.
+- [x] Docs and repo files:
   - LICENSE: MIT, 2027, with the name from `gh api user`
   - README stub: a one-sentence pitch and status "in development"
   - CONTRIBUTING.md
   - SECURITY.md: report vulnerabilities through GitHub's private vulnerability reporting (enable it with `gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting`)
   - CHANGELOG.md: Keep a Changelog, with an `Unreleased` section
   - `.editorconfig`, with tabs for Go files and Makefiles
-- [ ] Push, open the PR, and wait for CI to pass.
-- [ ] Protect main once CI has passed once:
+- [ ] Push, open the PR, and wait for CI to pass. *(Pushed and CI passed; the PR is the human's step.)*
+- [ ] Protect main once CI has passed once: *(Human step.)*
   ```bash
   gh api -X PUT "repos/{owner}/{repo}/branches/main/protection" --input - <<'EOF'
   {"required_status_checks":{"strict":true,"contexts":["ci"]},"enforce_admins":true,"required_pull_request_reviews":null,"restrictions":null,"allow_force_pushes":false,"allow_deletions":false}
@@ -74,11 +74,11 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F1, §6.1, §6.2, §6.3 (fingerprints), ADR 0003.
 
 **Tasks**
-- [ ] `internal/sqltext`: `Normalize` and `Fingerprint` (§6.3), with a fuzz test.
-- [ ] `internal/wire`: `Proxy` with `Serve(ln)` and `Close()`; the startup handling of §6.1 step 1 (SSL and GSSENC refusal, cancel relay); the message reader that decodes the listed types and streams the rest; and a fuzz test for the reader.
-- [ ] Statement events (§6.1 steps 5–6): in-flight tracking for both protocols, BackendKeyData PIDs, `Mark` and `Events`.
-- [ ] `Hold`, `Release`, `Held` and `SetNoise` (§6.2), including pipelining detection.
-- [ ] A test helper that tees both sides of a proxied session into buffers (AC1.2).
+- [x] `internal/sqltext`: `Normalize` and `Fingerprint` (§6.3), with a fuzz test.
+- [x] `internal/wire`: `Proxy` with `Serve(ln)` and `Close()`; the startup handling of §6.1 step 1 (SSL and GSSENC refusal, cancel relay); the message reader that decodes the listed types and streams the rest; and a fuzz test for the reader.
+- [x] Statement events (§6.1 steps 5–6): in-flight tracking for both protocols, BackendKeyData PIDs, `Mark` and `Events`.
+- [x] `Hold`, `Release`, `Held` and `SetNoise` (§6.2), including pipelining detection.
+- [x] A test helper that tees both sides of a proxied session into buffers (AC1.2).
 
 **Acceptance criteria:** AC1.1–AC1.8.
 
@@ -112,13 +112,13 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F4 (except AC4.5) and F9 (AC9.1–AC9.4), §6.4, §6.5, §7, §9.2, ADR 0002.
 
 **Tasks**
-- [ ] `internal/dbstate.Open`: connect directly to `database.url`, set `lock_timeout`, and apply the guards (AC9.1, AC9.2). Unix-socket hosts count as local.
-- [ ] `Introspect` (AC4.1), with the column lists, surrogate columns (followed through foreign keys) and sequences of §6.4.
-- [ ] `Baseline` with the size guard (AC9.3), and the notice text of AC9.4 returned for `cli` to print.
-- [ ] `Reset` (§6.4), with the blocking-backend report of AC4.6.
-- [ ] `Raw`, `Canonical`, `NoiseColumns` and `Diff` (§6.5).
-- [ ] `BlockedBy(pid)`: the backends blocked by a given backend.
-- [ ] `internal/dbstate/testdata/schema.sql` as SPEC §9.2.
+- [x] `internal/dbstate.Open`: connect directly to `database.url`, set `lock_timeout`, and apply the guards (AC9.1, AC9.2). Unix-socket hosts count as local.
+- [x] `Introspect` (AC4.1), with the column lists, surrogate columns (followed through foreign keys) and sequences of §6.4.
+- [x] `Baseline` with the size guard (AC9.3), and the notice text of AC9.4 returned for `cli` to print.
+- [x] `Reset` (§6.4), with the blocking-backend report of AC4.6.
+- [x] `Raw`, `Canonical`, `NoiseColumns` and `Diff` (§6.5).
+- [x] `BlockedBy(pid)`: the backends blocked by a given backend.
+- [x] `internal/dbstate/testdata/schema.sql` as SPEC §9.2.
 
 **Acceptance criteria:** AC4.1–AC4.4, AC4.6, AC9.1–AC9.4.
 
@@ -149,13 +149,13 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F2, F3, AC4.5, AC9.5, §4.1 (`trace`, `init`), §4.2, §4.3, §6.3.
 
 **Tasks**
-- [ ] `internal/config`: strict TOML decoding (unknown keys come from BurntSushi's `MetaData.Undecoded`), `${NAME}` expansion with `RACEPROOF_PROXY_ADDR`, defaults and validation (AC2.1, AC9.5).
-- [ ] `internal/app`: `Manager` (process group, `.raceproof/app.log`, readiness, `Stop` with SIGTERM then SIGKILL), `Client.Send`, and `RunCommand` for `reset_command` (AC4.5).
-- [ ] `internal/apptest.NoOrphans(t)`.
-- [ ] `cli`: signal handling that stops the app on SIGINT and SIGTERM, the `.raceproof/` directory with its own `.gitignore`, and the commands `trace` and `init`.
-- [ ] `internal/explore`: `Calibrate` (AC3.1) and `Solo` (AC3.2, AC3.3).
-- [ ] The test binary re-executes itself as the shop when `RACEPROOF_TESTBED_ADDR` is set (`TestMain` in the packages that need it).
-- [ ] `testdata/testbed.toml` for manual runs: database `postgres://postgres:postgres@127.0.0.1:55432/raceproof_dev?sslmode=disable`; `app.command = ["go", "run", "./cmd/raceproof", "__testbed", "--addr", "127.0.0.1:18080"]` with `cwd = ".."`; `RACEPROOF_TESTBED_DSN` pointing at `${RACEPROOF_PROXY_ADDR}` with `sslmode=disable&client_encoding=UTF8`; and the seven endpoints of §12.1.
+- [x] `internal/config`: strict TOML decoding (unknown keys come from BurntSushi's `MetaData.Undecoded`), `${NAME}` expansion with `RACEPROOF_PROXY_ADDR`, defaults and validation (AC2.1, AC9.5).
+- [x] `internal/app`: `Manager` (process group, `.raceproof/app.log`, readiness, `Stop` with SIGTERM then SIGKILL), `Client.Send`, and `RunCommand` for `reset_command` (AC4.5).
+- [x] `internal/apptest.NoOrphans(t)`.
+- [x] `cli`: signal handling that stops the app on SIGINT and SIGTERM, the `.raceproof/` directory with its own `.gitignore`, and the commands `trace` and `init`.
+- [x] `internal/explore`: `Calibrate` (AC3.1) and `Solo` (AC3.2, AC3.3).
+- [x] The test binary re-executes itself as the shop when `RACEPROOF_TESTBED_ADDR` is set (`TestMain` in the packages that need it).
+- [x] `testdata/testbed.toml` for manual runs: database `postgres://postgres:postgres@127.0.0.1:55432/raceproof_dev?sslmode=disable`; `app.command = ["go", "run", "./cmd/raceproof", "__testbed", "--addr", "127.0.0.1:18080"]` with `cwd = ".."`; `RACEPROOF_TESTBED_DSN` pointing at `${RACEPROOF_PROXY_ADDR}` with `sslmode=disable&client_encoding=UTF8`; and the seven endpoints of §12.1.
 
 **Acceptance criteria:** AC2.1–AC2.5, AC3.1–AC3.3, AC4.5, AC9.5.
 
@@ -190,11 +190,11 @@ Each `feat` commit includes the tests for what it adds. "The testbed" means the 
 **Cites:** SPEC §3.2 F5, §6.5, §6.6, §6.7, §12, ADR 0001, ADR 0002.
 
 **Tasks**
-- [ ] `explore.Serial`: two runs of each order, noise columns and serial states (§6.5).
-- [ ] `explore.Interleave` (§6.6): hold, divergence check, lock watch, release, both responses, quiet wait, comparison, and the attribution of §6.3 for the timeline.
-- [ ] Confirmations, results, verdicts and the budget (AC5.3, AC5.4, AC5.7).
-- [ ] `cli check` with a short text summary: one line per endpoint with its verdict and hold points. The full reports come in Phase 5.
-- [ ] `internal/explore/e2e_test.go::TestE2E_Testbed`, steps 1–4, 6 and 7 of SPEC §12.4. Step 5 comes in Phase 5.
+- [x] `explore.Serial`: two runs of each order, noise columns and serial states (§6.5).
+- [x] `explore.Interleave` (§6.6): hold, divergence check, lock watch, release, both responses, quiet wait, comparison, and the attribution of §6.3 for the timeline.
+- [x] Confirmations, results, verdicts and the budget (AC5.3, AC5.4, AC5.7).
+- [x] `cli check` with a short text summary: one line per endpoint with its verdict and hold points. The full reports come in Phase 5.
+- [x] `internal/explore/e2e_test.go::TestE2E_Testbed`, steps 1–4, 6 and 7 of SPEC §12.4. Step 5 comes in Phase 5.
 
 **Acceptance criteria:** AC5.1–AC5.7.
 

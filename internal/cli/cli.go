@@ -77,6 +77,7 @@ func commands() []command {
 	return []command{
 		{name: "check", usage: "check   [--config FILE] [--endpoint NAME ...]      look for races in each endpoint", run: runCheck},
 		{name: "replay", usage: "replay  ID [--config FILE]                         run one interleaving again", run: runReplay},
+		{name: "demo", usage: "demo    [--db URL] [--keep] [--json]               run the demo shop through raceproof", run: runDemo},
 		{name: "trace", usage: "trace   [--config FILE] [--endpoint NAME ...]      print each endpoint's statements", run: runTrace},
 		{name: "init", usage: "init    [--force]                                  write a raceproof.toml template", run: runInit},
 		{name: "version", usage: "version                                            print the version", run: runVersion},

@@ -75,6 +75,8 @@ type command struct {
 
 func commands() []command {
 	return []command{
+		{name: "trace", usage: "trace   [--config FILE] [--endpoint NAME ...]      print each endpoint's statements", run: runTrace},
+		{name: "init", usage: "init    [--force]                                  write a raceproof.toml template", run: runInit},
 		{name: "version", usage: "version                                            print the version", run: runVersion},
 		{name: "__testbed", hidden: true, run: runTestbed},
 	}
@@ -194,5 +196,16 @@ func runVersion(e *env, args []string) error {
 		return usageErr("version takes no arguments")
 	}
 	fmt.Fprintln(e.stdout, versionString())
+	return nil
+}
+
+// multiFlag collects a repeatable string flag.
+type multiFlag []string
+
+func (m *multiFlag) String() string { return strings.Join(*m, ",") }
+
+// Set adds a value.
+func (m *multiFlag) Set(v string) error {
+	*m = append(*m, v)
 	return nil
 }

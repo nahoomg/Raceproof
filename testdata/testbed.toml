@@ -1,0 +1,46 @@
+# The testbed shop (SPEC §12.1) for manual runs. Start the database with
+# `make db && make testbed-db`, then run, from the repository root:
+#   go run ./cmd/raceproof trace --config testdata/testbed.toml
+#   go run ./cmd/raceproof check --config testdata/testbed.toml
+version = 1
+
+[database]
+url = "postgres://postgres:postgres@127.0.0.1:55432/raceproof_dev?sslmode=disable"
+
+[app]
+command = ["go", "run", "./cmd/raceproof", "__testbed", "--addr", "127.0.0.1:18080"]
+cwd = ".."
+ready_url = "http://127.0.0.1:18080/healthz"
+ready_timeout = "120s"
+base_url = "http://127.0.0.1:18080"
+
+[app.env]
+RACEPROOF_TESTBED_DSN = "postgres://postgres:postgres@${RACEPROOF_PROXY_ADDR}/raceproof_dev?sslmode=disable&client_encoding=UTF8"
+
+[[endpoint]]
+name = "redeem-naive"
+path = "/redeem/naive?code=GIFT50&amount=5000"
+
+[[endpoint]]
+name = "redeem-naive-simple"
+path = "/redeem/naive-simple?code=GIFT50&amount=5000"
+
+[[endpoint]]
+name = "redeem-locked"
+path = "/redeem/locked?code=GIFT50&amount=5000"
+
+[[endpoint]]
+name = "redeem-atomic"
+path = "/redeem/atomic?code=GIFT50&amount=5000"
+
+[[endpoint]]
+name = "redeem-autocommit"
+path = "/redeem/autocommit?code=GIFT50&amount=5000"
+
+[[endpoint]]
+name = "signup-naive"
+path = "/signup/naive?email=sam@example.com"
+
+[[endpoint]]
+name = "signup-unique"
+path = "/signup/unique?email=sam@example.com"

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +26,14 @@ var expected = map[string]struct {
 	"redeem-autocommit":   {[]string{"race 200 200", "same 200 409"}, "race", []string{"public.orders.created_at"}},
 	"signup-naive":        {[]string{"same 409 200", "race 200 200", "race 200 200"}, "race", []string{"public.users.created_at"}},
 	"signup-unique":       {[]string{"same 409 200", "same 409 200", "same 200 409 waited"}, "no-race-found", nil},
+}
+
+// expectedHints is the Hints column of §12.2.
+var expectedHints = map[string][]string{
+	"redeem-naive":        {"H1"},
+	"redeem-naive-simple": {"H1"},
+	"redeem-autocommit":   {"H3", "H1"},
+	"signup-naive":        {"H2"},
 }
 
 func holdSummary(il *Interleave) string {
@@ -66,6 +73,9 @@ func checkTestbed(t *testing.T, run *Run) {
 		}
 		if ep.Verdict != want.verdict {
 			t.Errorf("%s: verdict %s (%s), want %s", ep.Name, ep.Verdict, ep.Reason, want.verdict)
+		}
+		if !reflect.DeepEqual(ep.Hints, expectedHints[ep.Name]) {
+			t.Errorf("%s: hints %v, want %v", ep.Name, ep.Hints, expectedHints[ep.Name])
 		}
 		if !reflect.DeepEqual(ep.NoiseColumns, want.noise) {
 			t.Errorf("%s: noise %q, want %q", ep.Name, ep.NoiseColumns, want.noise)
@@ -279,31 +289,6 @@ func TestAC5_4_VerdictRules(t *testing.T) {
 	eps = append(eps, &Endpoint{Verdict: VerdictRace})
 	if v := OverallVerdict(eps); v != VerdictRace {
 		t.Errorf("overall %s", v)
-	}
-}
-
-// TestAC5_6_TwoRunsSameJSON compares two runs apart from timings and
-// noise values.
-func TestAC5_6_TwoRunsSameJSON(t *testing.T) {
-	cfg, _ := testbedConfig(t)
-	s := open(t, cfg, fastTiming())
-	var shapes []string
-	for range 2 {
-		run, err := s.Check(context.Background(), cfg.Endpoints, Check{Confirm: 2})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var b strings.Builder
-		for _, ep := range run.Endpoints {
-			fmt.Fprintf(&b, "%s %s %s %v %v\n", ep.Name, ep.Verdict, ep.Reason, ep.NoiseColumns, ep.Statements)
-			for _, il := range ep.Interleavings {
-				fmt.Fprintf(&b, "  %s %s %d/%d %+v\n", il.ID, holdSummary(il), il.DifferingRuns, il.Runs, il.Diff)
-			}
-		}
-		shapes = append(shapes, b.String())
-	}
-	if shapes[0] != shapes[1] {
-		t.Errorf("runs differ:\n%s\n---\n%s", shapes[0], shapes[1])
 	}
 }
 

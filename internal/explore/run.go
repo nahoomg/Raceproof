@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nahoomg/raceproof/internal/app"
 	"github.com/nahoomg/raceproof/internal/config"
 	"github.com/nahoomg/raceproof/internal/dbstate"
+	"github.com/nahoomg/raceproof/internal/hints"
 	"github.com/nahoomg/raceproof/internal/wire"
 )
 
@@ -46,7 +49,7 @@ type Endpoint struct {
 	Statements     []Statement   // request 1's trace
 	Statements2    []Statement   // request 2's trace, for a with pair
 	Interleavings  []*Interleave // by direction, then hold point
-	// Hints are set by the caller (internal/hints) for the first race.
+	// Hints are the first race's hints (§6.8).
 	Hints []string
 
 	noise  []dbstate.Column
@@ -83,11 +86,12 @@ const (
 
 // TimelineEntry is one statement, or a marker, in the order the proxy saw it.
 type TimelineEntry struct {
-	Request int // 1 or 2
-	N       int // the statement's position in its request's sequence, from 1
-	SQL     string
+	Request int    // 1 or 2
+	N       int    // the statement's position in its request's sequence, from 1
+	SQL     string // normalized
+	Raw     string // as the app sent it
 	Tag     string
-	Ms      float64 // since the first event
+	Ms      float64 // since the hold was set
 	Marker  string  // set for markers; SQL and Tag are empty then
 	Status  int     // for response markers
 }
@@ -157,49 +161,17 @@ func requestList(ep config.Endpoint, r1, r2 config.Request) []config.Request {
 // Endpoint runs one endpoint: solo traces, serial runs, interleavings and
 // the verdict.
 func (s *Session) Endpoint(ctx context.Context, ep config.Endpoint, confirm int) (*Endpoint, error) {
-	r1, r2 := ep.Requests()
-	res := &Endpoint{Name: ep.Name, Requests: requestList(ep, r1, r2)}
-	s.Log.Info("endpoint", "name", ep.Name)
-
-	tr1, reason, err := s.Solo(ctx, r1)
-	if err != nil {
-		return nil, err
+	res, tr1, tr2, err := s.prepare(ctx, ep)
+	if err != nil || res.Verdict == VerdictSkipped {
+		return res, err
 	}
-	res.SoloStatus = tr1.Response.Status
-	res.Statements = tr1.Statements
-	if reason != "" {
-		res.Verdict, res.Reason = VerdictSkipped, reason
-		return res, nil
-	}
-	var tr2 Trace
-	if ep.With != nil {
-		tr2, reason, err = s.Solo(ctx, r2)
-		if err != nil {
-			return nil, err
-		}
-		res.Statements2 = tr2.Statements
-		if reason != "" {
-			res.Verdict, res.Reason = VerdictSkipped, reason
-			return res, nil
-		}
-	} else {
-		tr2 = tr1
-	}
-
-	if reason, err := s.Serial(ctx, ep, res); err != nil {
-		return nil, err
-	} else if reason != "" {
-		res.Verdict, res.Reason = VerdictSkipped, reason
-		return res, nil
-	}
-
 	type direction struct {
 		held  int
 		trace []Statement
 	}
-	dirs := []direction{{1, tr1.Statements}}
+	dirs := []direction{{1, tr1}}
 	if ep.With != nil {
-		dirs = append(dirs, direction{2, tr2.Statements})
+		dirs = append(dirs, direction{2, tr2})
 	}
 	for _, d := range dirs {
 		for k := 1; k < len(d.trace); k++ {
@@ -211,7 +183,125 @@ func (s *Session) Endpoint(ctx context.Context, ep config.Endpoint, confirm int)
 		}
 	}
 	res.Verdict = EndpointVerdict(res.Interleavings)
+	for _, il := range res.Interleavings {
+		if il.Result != ResultRace {
+			continue
+		}
+		il.Hints = hints.For(hintStatements(il.HeldTrace), il.After)
+		if res.Hints == nil {
+			res.Hints = il.Hints
+		}
+	}
 	return res, nil
+}
+
+// prepare runs the solo traces and the serial runs. The endpoint comes back
+// with the skipped verdict when either gives a reason.
+func (s *Session) prepare(ctx context.Context, ep config.Endpoint) (*Endpoint, []Statement, []Statement, error) {
+	r1, r2 := ep.Requests()
+	res := &Endpoint{Name: ep.Name, Requests: requestList(ep, r1, r2)}
+	s.Log.Info("endpoint", "name", ep.Name)
+
+	tr1, reason, err := s.Solo(ctx, r1)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	res.SoloStatus = tr1.Response.Status
+	res.Statements = tr1.Statements
+	if reason != "" {
+		res.Verdict, res.Reason = VerdictSkipped, reason
+		return res, nil, nil, nil
+	}
+	tr2 := tr1
+	if ep.With != nil {
+		tr2, reason, err = s.Solo(ctx, r2)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		res.Statements2 = tr2.Statements
+		if reason != "" {
+			res.Verdict, res.Reason = VerdictSkipped, reason
+			return res, nil, nil, nil
+		}
+	}
+	reason, err = s.Serial(ctx, ep, res)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if reason != "" {
+		res.Verdict, res.Reason = VerdictSkipped, reason
+		return res, nil, nil, nil
+	}
+	return res, tr1.Statements, tr2.Statements, nil
+}
+
+// Replay runs one interleaving once, after the solo traces and serial runs
+// it needs (§6.9). The interleaving's result is race when the final state
+// differs from every serial state, and same otherwise. When the endpoint is
+// skipped, or the request doesn't have k statements any more, the
+// interleaving is nil and the endpoint says why.
+func (s *Session) Replay(ctx context.Context, ep config.Endpoint, held, k int) (*Endpoint, *Interleave, error) {
+	if _, err := s.Calibrate(ctx); err != nil {
+		return nil, nil, err
+	}
+	res, tr1, tr2, err := s.prepare(ctx, ep)
+	if err != nil || res.Verdict == VerdictSkipped {
+		return res, nil, err
+	}
+	trace := tr1
+	if held == 2 {
+		if ep.With == nil {
+			return nil, nil, fmt.Errorf("%s has no with request to hold", ep.Name)
+		}
+		trace = tr2
+	}
+	if k < 1 || k >= len(trace) {
+		res.Verdict, res.Reason = VerdictInconclusive, ReasonDiverged
+		return res, nil, nil
+	}
+	il, differs, err := s.Interleave(ctx, ep, res, held, k, trace)
+	if err != nil {
+		return nil, nil, err
+	}
+	il.Runs = 1
+	if il.Result == "" {
+		il.Result = ResultSame
+		if differs {
+			il.Result, il.DifferingRuns = ResultRace, 1
+		}
+	}
+	if il.Result == ResultRace {
+		il.Hints = hints.For(hintStatements(trace), k)
+	}
+	res.Interleavings = []*Interleave{il}
+	res.Verdict = EndpointVerdict(res.Interleavings)
+	return res, il, nil
+}
+
+// ParseID splits an interleaving ID: name@k, or name@k:r2.
+func ParseID(id string) (name string, held, k int, ok bool) {
+	at := strings.LastIndex(id, "@")
+	if at <= 0 {
+		return "", 0, 0, false
+	}
+	name, rest := id[:at], id[at+1:]
+	held = 1
+	if r, found := strings.CutSuffix(rest, ":r2"); found {
+		held, rest = 2, r
+	}
+	n, err := strconv.Atoi(rest)
+	if err != nil || n < 1 {
+		return "", 0, 0, false
+	}
+	return name, held, n, true
+}
+
+func hintStatements(trace []Statement) []hints.Statement {
+	out := make([]hints.Statement, len(trace))
+	for i, st := range trace {
+		out[i] = hints.Statement{SQL: st.Fingerprint, InTx: st.InTx}
+	}
+	return out
 }
 
 // EndpointVerdict applies AC5.4.
@@ -549,7 +639,7 @@ func (s *Session) timeline(events []wire.Event, markers []TimelineEntry, info wi
 			req = inside
 		}
 		n[req]++
-		out = append(out, TimelineEntry{Request: req, N: n[req], SQL: e.Fingerprint, Tag: e.Tag, Ms: float64(e.At.Sub(start).Microseconds()) / 1000})
+		out = append(out, TimelineEntry{Request: req, N: n[req], SQL: e.Fingerprint, Raw: e.SQL, Tag: e.Tag, Ms: float64(e.At.Sub(start).Microseconds()) / 1000})
 	}
 	out = append(out, markers...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Ms < out[j].Ms })
